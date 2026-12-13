@@ -75,6 +75,12 @@
   }
   .record-item.starred { border-left: 3px solid #ff9500; }
   .record-content { font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; padding-right: 52px; }
+  
+  .record-img {
+    width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px;
+    margin-top: 8px; display: block;
+  }
+
   .record-meta { font-size: 12px; color: #8e8e93; margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
   .record-meta .star { color: #ff9500; }
   .record-actions {
@@ -159,7 +165,7 @@
   <div class="photo-overlay">
     <div class="person-name" id="personName">未命名</div>
     <div class="photo-actions">
-      <button class="btn small sec" onclick="openProfileEdit()">编辑资料</button>
+      <button class="btn small sec" onclick="openProfileEdit()">换图 / 改名</button>
     </div>
   </div>
 </div>
@@ -169,7 +175,7 @@
 <div id="modalRoot"></div>
 
 <script>
-const LS_KEY = 'one_person_memory_v2';
+const LS_KEY = 'one_person_memory_v3';
 let store = {
   profile: { name: '未命名', photo: '' },
   dims: [],
@@ -275,12 +281,15 @@ function recordCard(r, showDim) {
   const starred = r.starred ? 'starred' : '';
   const starIcon = r.starred ? '<span class="star">★</span>' : '';
   const dimTag = showDim ? `<span>${esc(r.dim || '未分类')}</span>` : '';
+  const imgHtml = r.photo ? `<img src="${r.photo}" class="record-img">` : '';
+  
   return `<div class="record-item ${starred}">
     <div class="record-actions">
       <button class="icon-btn edit" onclick="openRecordEditor('${r.id}')">✎</button>
       <button class="icon-btn" onclick="delRecord('${r.id}')">×</button>
     </div>
     <div class="record-content">${esc(r.content)}</div>
+    ${imgHtml}
     <div class="record-meta">${dimTag}${starIcon}<span>${fmtDate(r.createdAt)}</span></div>
   </div>`;
 }
@@ -309,9 +318,9 @@ function openProfileEdit() {
     <h2>编辑资料</h2>
     <label>名字</label>
     <input id="pName" value="${esc(store.profile.name)}" placeholder="对方名字">
-    <label>照片</label>
+    <label>主页背景照片</label>
     <input id="pPhoto" type="file" accept="image/*" onchange="onPhotoPick(event)">
-    <div style="margin-top:8px;font-size:13px;color:#8e8e93">照片仅存在本机，不会上传。建议选压缩过的图。</div>
+    <div style="margin-top:8px;font-size:13px;color:#8e8e93">照片仅存在本机，建议选压缩过的图，避免保存失败。</div>
     <div class="modal-actions">
       <button class="btn sec" onclick="closeModal()">取消</button>
       <button class="btn" onclick="saveProfile()">保存</button>
@@ -386,12 +395,14 @@ function delDim(d) {
 let editingId = null;
 let editStarred = false;
 let editDim = '';
+let editPhoto = null;
 
 function openRecordEditor(id) {
   editingId = id;
   const r = id ? store.records.find(x => x.id === id) : null;
   editStarred = r ? !!r.starred : false;
   editDim = r ? (r.dim || '') : (store.dims[0] || '');
+  editPhoto = r ? r.photo : null;
 
   const dimOptions = store.dims.map(d =>
     `<option value="${esc(d)}" ${d === editDim ? 'selected' : ''}>${esc(d)}</option>`
@@ -408,6 +419,11 @@ function openRecordEditor(id) {
     </div>
     <label>内容</label>
     <textarea id="rContent" placeholder="例如：吃火锅必点脑花，但不吃香菜">${r ? esc(r.content) : ''}</textarea>
+    
+    <label>配图（可选）</label>
+    <input type="file" accept="image/*" onchange="onRecordPhotoPick(event)">
+    <div id="recordPhotoStatus" style="font-size:12px;color:#8e8e93;margin-top:4px">${editPhoto ? '已有配图（重新选择可替换）' : '未选择图片'}</div>
+
     <label>场景（可选）</label>
     <input id="rScene" placeholder="例如：一起吃饭时" value="${r && r.scene ? esc(r.scene) : ''}">
     <label>情绪（可选）</label>
@@ -427,6 +443,18 @@ function openRecordEditor(id) {
     </div>
   `);
 }
+
+function onRecordPhotoPick(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => { 
+    editPhoto = ev.target.result; 
+    document.getElementById('recordPhotoStatus').textContent = '已选择新图片';
+  };
+  reader.readAsDataURL(f);
+}
+
 function toggleStar() {
   editStarred = !editStarred;
   const el = document.getElementById('starToggle');
@@ -452,13 +480,14 @@ function saveRecord() {
   const dim = document.getElementById('rDim').value || '未分类';
   const scene = document.getElementById('rScene').value.trim();
   const mood = document.getElementById('rMood').value;
+  
   if (editingId) {
     const r = store.records.find(x => x.id === editingId);
-    if (r) { r.content = content; r.dim = dim; r.scene = scene; r.mood = mood; r.starred = editStarred; }
+    if (r) { r.content = content; r.dim = dim; r.scene = scene; r.mood = mood; r.starred = editStarred; r.photo = editPhoto; }
   } else {
     store.records.push({
       id: uid(), dim, content, scene, mood,
-      starred: editStarred, createdAt: Date.now()
+      starred: editStarred, createdAt: Date.now(), photo: editPhoto
     });
   }
   save(); closeModal(); render();
