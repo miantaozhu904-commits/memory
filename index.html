@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>记忆点</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    margin: 0; padding: 0; background: #f2f2f7; color: #1c1c1e;
+    padding-bottom: 90px;
+  }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(242,242,247,0.92); backdrop-filter: blur(10px);
+    padding: 12px 16px 10px; border-bottom: 0.5px solid #d1d1d6;
+  }
+  .header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 700; }
+  .btn {
+    border: none; border-radius: 10px; padding: 7px 12px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    background: #007aff; color: #fff;
+  }
+  .btn.sec { background: #e5e5ea; color: #007aff; }
+  .btn.small { padding: 5px 9px; font-size: 13px; }
+  .btn.danger { background: #ff3b30; color: #fff; }
+  .search-row { display: flex; gap: 8px; }
+  .search-row input {
+    flex: 1; border: 1px solid #d1d1d6; border-radius: 10px;
+    padding: 9px 12px; font-size: 15px; background: #fff; -webkit-appearance: none;
+  }
+  .search-row select {
+    border: 1px solid #d1d1d6; border-radius: 10px;
+    padding: 9px 8px; font-size: 14px; background: #fff; max-width: 120px;
+  }
+  .view-toggle { display: flex; gap: 6px; margin-top: 10px; }
+  .view-toggle button {
+    flex: 1; padding: 7px; border-radius: 9px; border: none;
+    font-size: 14px; font-weight: 600; background: #e5e5ea; color: #1c1c1e; cursor: pointer;
+  }
+  .view-toggle button.active { background: #007aff; color: #fff; }
+
+  .photo-area {
+    position: relative; width: 100%; height: 240px; background: #d1d1d6;
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
+  }
+  .photo-area img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-placeholder { color: #8e8e93; font-size: 14px; text-align: center; }
+  .photo-overlay {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 30px 16px 12px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.6));
+    display: flex; align-items: flex-end; justify-content: space-between;
+  }
+  .person-name { color: #fff; font-size: 22px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+  .photo-actions { display: flex; gap: 6px; }
+
+  main { padding: 12px 16px; }
+  .empty { text-align: center; color: #8e8e93; padding: 40px 20px; font-size: 15px; }
+  .dim-group { margin-bottom: 16px; }
+  .dim-title {
+    font-size: 13px; font-weight: 600; color: #8e8e93;
+    letter-spacing: 0.5px; margin-bottom: 6px; padding-left: 4px;
+    display: flex; justify-content: space-between;
+  }
+  .dim-title span.count { font-weight: 400; color: #c7c7cc; }
+  .record-item {
+    background: #fff; border-radius: 12px; padding: 12px 14px;
+    margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    position: relative;
+  }
+  .record-item.starred { border-left: 3px solid #ff9500; }
+  .record-content { font-size: 15px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; padding-right: 52px; }
+  .record-meta { font-size: 12px; color: #8e8e93; margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .record-meta .star { color: #ff9500; }
+  .record-actions {
+    position: absolute; top: 8px; right: 8px; display: flex; gap: 2px;
+  }
+  .icon-btn {
+    background: none; border: none; font-size: 17px; cursor: pointer;
+    padding: 4px; color: #c7c7cc;
+  }
+  .icon-btn.edit { color: #007aff; }
+  .timeline-item { position: relative; padding-left: 0; }
+
+  .fab {
+    position: fixed; bottom: 24px; right: 20px;
+    width: 56px; height: 56px; border-radius: 28px;
+    background: #007aff; color: #fff; font-size: 28px;
+    border: none; box-shadow: 0 4px 12px rgba(0,122,255,0.4);
+    cursor: pointer; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    z-index: 50; display: flex; align-items: flex-end;
+  }
+  .modal {
+    background: #fff; width: 100%; border-radius: 18px 18px 0 0;
+    padding: 20px 18px 30px; max-height: 92vh; overflow-y: auto;
+    animation: slideUp 0.22s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+  .modal h2 { font-size: 18px; margin: 0 0 16px; display: flex; justify-content: space-between; align-items: center; }
+  label { display: block; font-size: 13px; color: #8e8e93; margin: 12px 0 6px; font-weight: 600; }
+  input, textarea, select {
+    width: 100%; border: 1px solid #d1d1d6; border-radius: 10px;
+    padding: 12px; font-size: 16px; font-family: inherit;
+    background: #f9f9fb; -webkit-appearance: none;
+  }
+  textarea { min-height: 90px; resize: vertical; }
+  .inline-row { display: flex; gap: 8px; align-items: center; }
+  .inline-row select { flex: 1; }
+  .star-toggle {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 15px;
+    padding: 10px 12px; border-radius: 10px; border: 1px solid #d1d1d6;
+    background: #f9f9fb; cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  .star-toggle.on { background: #fff4e5; border-color: #ff9500; color: #ff9500; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .modal-actions .btn { flex: 1; padding: 13px; font-size: 16px; }
+  .dim-manage-row {
+    display: flex; align-items: center; gap: 8px; padding: 10px 0;
+    border-bottom: 0.5px solid #e5e5ea;
+  }
+  .dim-manage-row .name { flex: 1; font-size: 15px; }
+  .dim-manage-row .cnt { font-size: 12px; color: #8e8e93; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <h1>记忆点</h1>
+    <div style="display:flex;gap:6px">
+      <button class="btn small sec" onclick="openDimManager()">维度</button>
+      <button class="btn small sec" onclick="exportData()">导出</button>
+      <button class="btn small sec" onclick="importData()">导入</button>
+    </div>
+  </div>
+  <div class="search-row">
+    <input id="searchInput" placeholder="搜索内容或场景…" oninput="onSearch()">
+    <select id="dimFilter" onchange="onSearch()"><option value="">全部维度</option></select>
+  </div>
+  <div class="view-toggle">
+    <button id="viewDimBtn" class="active" onclick="setView('dim')">按维度</button>
+    <button id="viewTimeBtn" onclick="setView('time')">按时间线</button>
+  </div>
+</header>
+
+<div class="photo-area" id="photoArea">
+  <div class="photo-placeholder" id="photoPlaceholder">还没有照片</div>
+  <img id="photoImg" class="hidden" alt="">
+  <div class="photo-overlay">
+    <div class="person-name" id="personName">未命名</div>
+    <div class="photo-actions">
+      <button class="btn small sec" onclick="openProfileEdit()">编辑资料</button>
+    </div>
+  </div>
+</div>
+
+<main id="app"></main>
+<button class="fab" onclick="openRecordEditor(null)">＋</button>
+<div id="modalRoot"></div>
+
+<script>
+const LS_KEY = 'one_person_memory_v2';
+let store = {
+  profile: { name: '未命名', photo: '' },
+  dims: [],
+  records: []
+};
+let currentView = 'dim';
+let searchKeyword = '';
+let searchDim = '';
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      store.profile = d.profile || store.profile;
+      store.dims = Array.isArray(d.dims) ? d.dims : [];
+      store.records = Array.isArray(d.records) ? d.records : [];
+    }
+  } catch(e) { console.error(e); }
+}
+function save() { localStorage.setItem(LS_KEY, JSON.stringify(store)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function fmtDate(ts) {
+  const d = new Date(ts);
+  const p = n => n < 10 ? '0'+n : n;
+  return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function renderProfile() {
+  document.getElementById('personName').textContent = store.profile.name || '未命名';
+  const img = document.getElementById('photoImg');
+  const ph = document.getElementById('photoPlaceholder');
+  if (store.profile.photo) {
+    img.src = store.profile.photo;
+    img.classList.remove('hidden');
+    ph.classList.add('hidden');
+  } else {
+    img.classList.add('hidden');
+    ph.classList.remove('hidden');
+  }
+}
+
+function renderDimFilter() {
+  const sel = document.getElementById('dimFilter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部维度</option>' +
+    store.dims.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.value = cur;
+}
+
+function getFilteredRecords() {
+  let list = [...store.records];
+  if (searchDim) list = list.filter(r => r.dim === searchDim);
+  if (searchKeyword) {
+    const k = searchKeyword.toLowerCase();
+    list = list.filter(r =>
+      (r.content && r.content.toLowerCase().includes(k)) ||
+      (r.scene && r.scene.toLowerCase().includes(k)) ||
+      (r.dim && r.dim.toLowerCase().includes(k))
+    );
+  }
+  return list;
+}
+
+function render() {
+  renderProfile();
+  renderDimFilter();
+  const app = document.getElementById('app');
+  const list = getFilteredRecords().sort((a,b) => b.createdAt - a.createdAt);
+
+  if (list.length === 0) {
+    app.innerHTML = '<div class="empty">还没有记忆点<br>点右下角 ＋ 添加第一条</div>';
+    return;
+  }
+
+  if (currentView === 'time') {
+    let html = '';
+    list.forEach(r => { html += recordCard(r, true); });
+    app.innerHTML = html;
+    return;
+  }
+
+  const groups = {};
+  list.forEach(r => {
+    const d = r.dim || '未分类';
+    if (!groups[d]) groups[d] = [];
+    groups[d].push(r);
+  });
+  let html = '';
+  Object.keys(groups).forEach(dim => {
+    html += `<div class="dim-group">
+      <div class="dim-title"><span>${esc(dim)}</span><span class="count">${groups[dim].length}</span></div>`;
+    groups[dim].forEach(r => { html += recordCard(r, false); });
+    html += `</div>`;
+  });
+  app.innerHTML = html;
+}
+
+function recordCard(r, showDim) {
+  const starred = r.starred ? 'starred' : '';
+  const starIcon = r.starred ? '<span class="star">★</span>' : '';
+  const dimTag = showDim ? `<span>${esc(r.dim || '未分类')}</span>` : '';
+  return `<div class="record-item ${starred}">
+    <div class="record-actions">
+      <button class="icon-btn edit" onclick="openRecordEditor('${r.id}')">✎</button>
+      <button class="icon-btn" onclick="delRecord('${r.id}')">×</button>
+    </div>
+    <div class="record-content">${esc(r.content)}</div>
+    <div class="record-meta">${dimTag}${starIcon}<span>${fmtDate(r.createdAt)}</span></div>
+  </div>`;
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('viewDimBtn').classList.toggle('active', v === 'dim');
+  document.getElementById('viewTimeBtn').classList.toggle('active', v === 'time');
+  render();
+}
+function onSearch() {
+  searchKeyword = document.getElementById('searchInput').value.trim();
+  searchDim = document.getElementById('dimFilter').value;
+  render();
+}
+
+function modal(html) {
+  document.getElementById('modalRoot').innerHTML =
+    `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
+}
+function closeModal() { document.getElementById('modalRoot').innerHTML = ''; }
+
+// ---------- 资料编辑 ----------
+function openProfileEdit() {
+  modal(`
+    <h2>编辑资料</h2>
+    <label>名字</label>
+    <input id="pName" value="${esc(store.profile.name)}" placeholder="对方名字">
+    <label>照片</label>
+    <input id="pPhoto" type="file" accept="image/*" onchange="onPhotoPick(event)">
+    <div style="margin-top:8px;font-size:13px;color:#8e8e93">照片仅存在本机，不会上传。建议选压缩过的图。</div>
+    <div class="modal-actions">
+      <button class="btn sec" onclick="closeModal()">取消</button>
+      <button class="btn" onclick="saveProfile()">保存</button>
+    </div>
+  `);
+}
+let pendingPhoto = null;
+function onPhotoPick(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => { pendingPhoto = ev.target.result; };
+  reader.readAsDataURL(f);
+}
+function saveProfile() {
+  const name = document.getElementById('pName').value.trim();
+  store.profile.name = name || '未命名';
+  if (pendingPhoto) store.profile.photo = pendingPhoto;
+  pendingPhoto = null;
+  save(); closeModal(); render();
+}
+
+// ---------- 维度管理 ----------
+function openDimManager() {
+  let html = `<h2>管理维度 <button class="btn small" onclick="addDim()">＋ 新维度</button></h2>`;
+  if (store.dims.length === 0) {
+    html += '<div style="color:#8e8e93;font-size:14px;padding:10px 0">还没有维度，点右上角添加</div>';
+  } else {
+    store.dims.forEach(d => {
+      const cnt = store.records.filter(r => r.dim === d).length;
+      html += `<div class="dim-manage-row">
+        <span class="name">${esc(d)}</span>
+        <span class="cnt">${cnt} 条</span>
+        <button class="btn small sec" onclick="renameDim('${esc(d)}')">改名</button>
+        <button class="btn small danger" onclick="delDim('${esc(d)}')">删</button>
+      </div>`;
+    });
+  }
+  html += `<div class="modal-actions"><button class="btn sec" onclick="closeModal()">关闭</button></div>`;
+  modal(html);
+}
+function addDim() {
+  const name = prompt('新维度名称');
+  if (!name || !name.trim()) return;
+  const n = name.trim();
+  if (store.dims.includes(n)) { alert('已存在'); return; }
+  store.dims.push(n);
+  save(); openDimManager(); render();
+}
+function renameDim(old) {
+  const name = prompt('新名称', old);
+  if (!name || !name.trim()) return;
+  const n = name.trim();
+  if (n === old) return;
+  if (store.dims.includes(n)) { alert('已存在'); return; }
+  store.dims = store.dims.map(d => d === old ? n : d);
+  store.records.forEach(r => { if (r.dim === old) r.dim = n; });
+  save(); openDimManager(); render();
+}
+function delDim(d) {
+  const cnt = store.records.filter(r => r.dim === d).length;
+  const msg = cnt > 0
+    ? `有 ${cnt} 条记录使用「${d}」，删除后这些记录会归入“未分类”。确定？`
+    : `删除维度「${d}」？`;
+  if (!confirm(msg)) return;
+  store.dims = store.dims.filter(x => x !== d);
+  store.records.forEach(r => { if (r.dim === d) r.dim = '未分类'; });
+  save(); openDimManager(); render();
+}
+
+// ---------- 记录编辑 ----------
+let editingId = null;
+let editStarred = false;
+let editDim = '';
+
+function openRecordEditor(id) {
+  editingId = id;
+  const r = id ? store.records.find(x => x.id === id) : null;
+  editStarred = r ? !!r.starred : false;
+  editDim = r ? (r.dim || '') : (store.dims[0] || '');
+
+  const dimOptions = store.dims.map(d =>
+    `<option value="${esc(d)}" ${d === editDim ? 'selected' : ''}>${esc(d)}</option>`
+  ).join('');
+
+  modal(`
+    <h2>${r ? '编辑记忆点' : '新增记忆点'}</h2>
+    <label>维度</label>
+    <div class="inline-row">
+      <select id="rDim" onchange="editDim=this.value">
+        ${dimOptions || '<option value="">未分类</option>'}
+      </select>
+      <button class="btn small sec" onclick="quickAddDim()">＋新维度</button>
+    </div>
+    <label>内容</label>
+    <textarea id="rContent" placeholder="例如：吃火锅必点脑花，但不吃香菜">${r ? esc(r.content) : ''}</textarea>
+    <label>场景（可选）</label>
+    <input id="rScene" placeholder="例如：一起吃饭时" value="${r && r.scene ? esc(r.scene) : ''}">
+    <label>情绪（可选）</label>
+    <select id="rMood">
+      <option value="">不记录</option>
+      <option value="正面" ${r && r.mood === '正面' ? 'selected' : ''}>正面</option>
+      <option value="中性" ${r && r.mood === '中性' ? 'selected' : ''}>中性</option>
+      <option value="负面" ${r && r.mood === '负面' ? 'selected' : ''}>负面</option>
+    </select>
+    <label>标星</label>
+    <div class="star-toggle ${editStarred ? 'on' : ''}" id="starToggle" onclick="toggleStar()">
+      <span>★</span><span>${editStarred ? '已标星' : '未标星'}</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn sec" onclick="closeModal()">取消</button>
+      <button class="btn" onclick="saveRecord()">保存</button>
+    </div>
+  `);
+}
+function toggleStar() {
+  editStarred = !editStarred;
+  const el = document.getElementById('starToggle');
+  el.classList.toggle('on', editStarred);
+  el.children[1].textContent = editStarred ? '已标星' : '未标星';
+}
+function quickAddDim() {
+  const name = prompt('新维度名称');
+  if (!name || !name.trim()) return;
+  const n = name.trim();
+  if (!store.dims.includes(n)) store.dims.push(n);
+  editDim = n;
+  save();
+  const sel = document.getElementById('rDim');
+  sel.innerHTML = store.dims.map(d =>
+    `<option value="${esc(d)}" ${d === n ? 'selected' : ''}>${esc(d)}</option>`
+  ).join('');
+  renderDimFilter();
+}
+function saveRecord() {
+  const content = document.getElementById('rContent').value.trim();
+  if (!content) { alert('请填写内容'); return; }
+  const dim = document.getElementById('rDim').value || '未分类';
+  const scene = document.getElementById('rScene').value.trim();
+  const mood = document.getElementById('rMood').value;
+  if (editingId) {
+    const r = store.records.find(x => x.id === editingId);
+    if (r) { r.content = content; r.dim = dim; r.scene = scene; r.mood = mood; r.starred = editStarred; }
+  } else {
+    store.records.push({
+      id: uid(), dim, content, scene, mood,
+      starred: editStarred, createdAt: Date.now()
+    });
+  }
+  save(); closeModal(); render();
+}
+function delRecord(id) {
+  if (!confirm('删除这条记忆点？')) return;
+  store.records = store.records.filter(r => r.id !== id);
+  save(); render();
+}
+
+// ---------- 导入导出 ----------
+function exportData() {
+  const data = JSON.stringify(store, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '记忆点备份_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function importData() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/json';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        if (!d || typeof d !== 'object' || !Array.isArray(d.records)) throw new Error('格式不对');
+        if (!confirm('导入将覆盖当前全部数据，确定？')) return;
+        store.profile = d.profile || store.profile;
+        store.dims = Array.isArray(d.dims) ? d.dims : [];
+        store.records = d.records;
+        save(); render();
+        alert('导入成功');
+      } catch(err) { alert('导入失败：' + err.message); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+load();
+render();
+</script>
+</body>
+</html>
